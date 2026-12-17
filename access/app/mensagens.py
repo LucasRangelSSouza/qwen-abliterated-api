@@ -148,7 +148,8 @@ async def _repassar(request: Request, caminho: str):
         if caminho == "messages":
             _log(ctx, p, "agente", 0, 0, 0, status, limites)
 
-    h = {"content-type": "application/json", "x-api-key": s.claude_router_key}
+    # identity: os bytes vão crus ao cliente; stream compactado sem o cabeçalho chegaria ilegível (incidente da ponte, app 0.6.65)
+    h = {"content-type": "application/json", "x-api-key": s.claude_router_key, "accept-encoding": "identity"}
     for k in PASSA_CIMA:
         if k in request.headers:
             h[k] = request.headers[k]

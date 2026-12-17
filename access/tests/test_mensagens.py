@@ -49,6 +49,7 @@ async def test_stream_cru_e_cota_pelo_uso_real(rig_cc: Rig):
     assert b"text_delta" in r.content and r.content == b"".join(STREAM)  # byte a byte
     caminho, corpo, h = rig_cc.up.cc[0]
     assert caminho == "/rt-cerebro-ia/v1/messages" and corpo["model"] == "sb-agente" and corpo["stream"] is True
+    assert h["accept-encoding"] == "identity"  # bytes crus: nada compactado chega ao cliente
     assert h["x-api-key"] == "sk-router" and h["anthropic-beta"] == "x-teste" and chave not in json.dumps(h)
     u = await rig_cc.usage(chave)
     usado = json.dumps(u)

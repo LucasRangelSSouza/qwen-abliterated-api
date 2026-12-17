@@ -23,7 +23,9 @@ def new_api_key() -> str:
 
 def bearer(headers) -> str:
     h = headers.get("authorization", "")
-    return h[7:].strip() if h.lower().startswith("bearer ") else ""
+    if h.lower().startswith("bearer "):
+        return h[7:].strip()
+    return (headers.get("x-api-key") or "").strip()  # formato Anthropic (/v1/messages, spec 110)
 
 
 @dataclass

@@ -90,3 +90,11 @@ async def test_sem_config_responde_503(rig: Rig):
     _, chave = await rig.person("gil")
     r = await rig.client.post("/v1/messages", json=CORPO, headers={"x-api-key": chave})
     assert r.status_code == 503
+
+
+async def test_display_updates_ganha_o_beta(rig_cc: Rig):
+    _, chave = await rig_cc.person("hia")
+    corpo = {**CORPO, "thinking": {"type": "adaptive", "display": "updates"}}
+    r = await rig_cc.client.post("/v1/messages", json=corpo, headers={"x-api-key": chave})
+    assert r.status_code == 200
+    assert "thinking-display-updates-2026-08-18" in rig_cc.up.cc[-1][2]["anthropic-beta"]

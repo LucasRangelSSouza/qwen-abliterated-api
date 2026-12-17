@@ -29,7 +29,7 @@ router = APIRouter()
 log = logging.getLogger("uvicorn.error")
 
 COMBOS = {"agente": "sb-agente", "agente-forte": "sb-forte"}
-PASSA_CIMA = ("anthropic-version", "anthropic-beta")
+BETA_UPDATES = "thinking-display-updates-2026-08-18"
 PASSA_VOLTA = {"content-type", "retry-after", "request-id", "anthropic-ratelimit-unified-status"}
 
 
@@ -150,10 +150,17 @@ async def _repassar(request: Request, caminho: str):
 
     # identity: os bytes vão crus ao cliente; stream compactado sem o cabeçalho chegaria ilegível (incidente da ponte, app 0.6.65)
     h = {"content-type": "application/json", "x-api-key": s.claude_router_key, "accept-encoding": "identity"}
-    for k in PASSA_CIMA:
-        if k in request.headers:
-            h[k] = request.headers[k]
+    if "anthropic-version" in request.headers:
+        h["anthropic-version"] = request.headers["anthropic-version"]
     h.setdefault("anthropic-version", "2023-06-01")
+    # O 9Router do app (nó Anthropic com nome neutro) não repassa os betas do harness. O que o corpo usa precisa do beta certo,
+    # senão a Anthropic recusa com 400 e o pedido cai no Qwen (medido em 17/12: `thinking.display: "updates"`).
+    betas = {b.strip() for b in (request.headers.get("anthropic-beta") or "").split(",") if b.strip()}
+    th = body.get("thinking")
+    if isinstance(th, dict) and th.get("display") == "updates":
+        betas.add(BETA_UPDATES)
+    if betas:
+        h["anthropic-beta"] = ",".join(sorted(betas))
     t0 = time.time()
     try:
         req = ctx.http.build_request("POST", s.claude_router_url.rstrip("/") + "/v1/" + caminho, json=body, headers=h,

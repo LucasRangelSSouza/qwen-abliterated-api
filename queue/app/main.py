@@ -516,6 +516,7 @@ def create_app(s: Settings | None = None, *, controller: GPUController | None = 
                 r = await q.http.post(q.s.stt_upstream.rstrip("/") + "/v1/audio/transcriptions", content=corpo,
                                       headers={"content-type": request.headers.get("content-type", "application/octet-stream")}, timeout=120.0)
         except httpx.HTTPError:
+            q.ctl.stt_caiu()  # autocura: reinstala o Whisper na maquina (21/12/2026: GPU reiniciou e o ditado ficou fora 2 dias)
             raise HTTPException(502, detail=_err("falha ao falar com o servico de transcricao", "server_error", "upstream_error"))
         return Response(r.content, status_code=r.status_code, media_type=r.headers.get("content-type", "application/json"))
 

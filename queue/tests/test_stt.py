@@ -80,6 +80,7 @@ async def test_upstream_caido_vira_502(redis):
         client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t")
         r = await client.post("/v1/audio/transcriptions", files=AUDIO, headers=H)
         assert r.status_code == 502 and r.json()["detail"]["error"]["code"] == "upstream_error"
+        assert ctl.stt_caidas == 1  # autocura: pede a reinstalacao do Whisper na maquina
         await client.aclose()
 
 
@@ -128,6 +129,33 @@ async def test_garante_o_whisper_uma_vez_por_endereco(redis):
     await ctl._stt_task
     assert [(c[0], c[3]) for c in chamadas] == [("1.2.3.4", True), ("5.6.7.8", True)] and chamadas[0][2] >= 900
     assert ctl.spec_id == antes  # o fingerprint da instancia nao depende da transcricao
+    await ctl.stop_loop()
+
+
+async def test_whisper_caido_no_mesmo_endereco_reinstala(redis):
+    """21/12/2026: a GPU reiniciou no mesmo endereco, o vLLM voltou sozinho e o Whisper nao; a fila achava que ja estava garantido."""
+    from app.alerts import Alerts
+    from app.gpu.controller import GPUController
+    from app.gpu.ledger import Ledger
+    from tests.fakes import FakeVast
+    chamadas = []
+
+    class T:
+        async def run(self, h, p, cmd, timeout=90.0):
+            chamadas.append((h, p))
+            return True
+        async def close(self): pass
+
+    async def probe(): return True
+    ctl = GPUController(Settings(tunnel_mode="ssh", stt_enabled=True), FakeVast(), T(), Ledger(redis), Alerts(""), redis, health_probe=probe, onstart="#!/bin/bash\n")
+    ctl.stt_caiu()  # nada garantido ainda: nao faz nada
+    assert chamadas == []
+    ctl._ensure_stt("1.2.3.4", 2222)
+    await ctl._stt_task
+    ctl.stt_caiu()
+    ctl.stt_caiu()  # com a reinstalacao em andamento, nao empilha outra
+    await ctl._stt_task
+    assert chamadas == [("1.2.3.4", 2222), ("1.2.3.4", 2222)] and ctl._stt_done == ("1.2.3.4", 2222)
     await ctl.stop_loop()
 
 

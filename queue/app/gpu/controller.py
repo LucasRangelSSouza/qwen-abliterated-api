@@ -863,6 +863,16 @@ class GPUController:
             await self.alerts.notify("stt_provision", f"transcricao (ditado) na maquina {alvo[0]}:{alvo[1]}: {'ok' if ok else 'falhou'}", "info")
         self._stt_task = asyncio.create_task(_go())
 
+    def stt_caiu(self) -> None:
+        """O Whisper da maquina nao respondeu (ex.: a instancia reiniciou no MESMO endereco e so o vLLM voltou sozinho).
+        Esquece o "ja garantido" e roda o provisionamento de novo; o script e idempotente (sai na hora se o servico estiver de pe)."""
+        alvo = self._stt_done
+        tarefa = getattr(self, "_stt_task", None)
+        if alvo is None or (tarefa is not None and not tarefa.done()):
+            return
+        self._stt_done = None
+        self._ensure_stt(*alvo)
+
     async def _static_religar(self, i: Instance) -> None:
         """Instancia parada por fora (credito, host): religar e permitido (parar nunca), no maximo uma vez a cada static_retry_max_s."""
         now = self.clock()

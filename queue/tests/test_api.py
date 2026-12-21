@@ -32,6 +32,9 @@ class StubCtl:
         self.cfg = {"auto_shutdown": False, "idle_min": 30.0, "reserved": False}
         self.static = False
         self.forced = []
+        self.stt_caidas = 0
+
+    def stt_caiu(self): self.stt_caidas += 1
 
     async def ensure_ready(self, priority=False, timeout=None):
         if self.delay:
